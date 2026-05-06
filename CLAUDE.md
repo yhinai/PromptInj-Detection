@@ -102,7 +102,7 @@ PR lifecycle: branch → commit → push → `gh pr create` → self-review the 
 
 **Hard rules**: never force-push, never amend a published commit, never commit `.env` / API keys, one logical change per PR.
 
-**Conventional commits**: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`. Scopes: `detector`, `eval`, `compare`, `app`, `api`, `ui`, `templates`, `corpus`, `prompts`, `docs`, `settings`, `claude-md`.
+**Conventional commits**: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`. Scopes: `detector`, `eval`, `app`, `api`, `ui`, `templates`, `corpus`, `prompts`, `docs`, `settings`, `claude-md`.
 
 ---
 

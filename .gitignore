@@ -191,7 +191,13 @@ reference/
 # Generated output files
 *.html
 !templates/*.html
+*.png
 model_comparison.json
+results*.json
+comparison*.json
+
+# Test artifacts
+.playwright-mcp/
 
 # Working notes
 plan/
