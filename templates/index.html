@@ -159,9 +159,14 @@
     font-family: inherit;
     font-size: 12px;
     gap: 8px;
+    max-width: 100%;
     padding: 6px 14px;
+    text-align: left;
     transition: border-color 160ms ease, background 160ms ease, transform 120ms ease;
-    white-space: nowrap;
+  }
+  .chip > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .chip:hover {
     background: #0a1628;

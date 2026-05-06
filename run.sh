@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command launcher: install deps if needed, start the server, open the browser.
+# One-command launcher: install deps if needed, start the server.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -26,32 +26,6 @@ if command -v lsof >/dev/null 2>&1 && lsof -ti:"$PORT" >/dev/null 2>&1; then
   sleep 0.5
 fi
 
-# 4. Pick a browser opener (macOS / Linux / WSL)
-open_browser() {
-  if command -v open >/dev/null 2>&1; then
-    open "$URL"
-  elif command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "$URL" >/dev/null 2>&1 &
-  elif command -v wslview >/dev/null 2>&1; then
-    wslview "$URL"
-  else
-    echo "→ open $URL in your browser"
-  fi
-}
-
-# 5. Wait for the server, then open the browser (runs in the background)
-(
-  for _ in $(seq 1 30); do
-    if curl -fs -o /dev/null "$URL"; then
-      sleep 0.2
-      open_browser
-      exit 0
-    fi
-    sleep 0.3
-  done
-  echo "→ server didn't come up in 10s — open $URL manually" >&2
-) &
-
-# 6. Start the server (foreground, so Ctrl+C kills it cleanly)
-echo "→ starting on $URL  (Ctrl+C to stop)"
+# 4. Start the server (foreground, so Ctrl+C kills it cleanly)
+echo "→ open $URL  (Ctrl+C to stop)"
 exec python3 app.py
