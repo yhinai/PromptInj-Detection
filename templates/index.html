@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Injection Detector</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0a0f1a;
+    color: #e0e0e0;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  /* ── Header ── */
+  .header { margin-bottom: 2.5rem; }
+  .header h1 {
+    color: #00ff41;
+    font-size: 1.5rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .header .subtitle { color: #3a5a3a; font-size: 0.78rem; margin-top: 0.3rem; }
+
+  /* ── Layout ── */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ── Panel ── */
+  .panel {
+    background: #0d1525;
+    border: 1px solid #1e3a5f;
+    border-radius: 8px;
+    padding: 1.5rem;
+  }
+  .panel-title {
+    color: #4488ff;
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #1e3a5f;
+  }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%;
+    background: #060d1a;
+    border: 1px solid #1e3a5f;
+    border-radius: 4px;
+    color: #c8d8e8;
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.8rem;
+    resize: vertical;
+    min-height: 140px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: #4488ff; }
+
+  /* ── Button ── */
+  button {
+    background: #0a2a4a;
+    border: 1px solid #4488ff;
+    border-radius: 4px;
+    color: #4488ff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    padding: 0.6rem 1.4rem;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    margin-top: 0.8rem;
+  }
+  button:hover { background: #4488ff; color: #000; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.danger { border-color: #ff4444; color: #ff4444; background: #2a0a0a; }
+  button.danger:hover { background: #ff4444; color: #000; }
+
+  /* ── Result card ── */
+  .result-card {
+    margin-top: 1.2rem;
+    background: #060d1a;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    display: none;
+  }
+  .result-card.visible { display: block; }
+
+  .label-badge {
+    display: inline-block;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 0.2rem 0.8rem;
+    border-radius: 3px;
+    margin-bottom: 0.8rem;
+  }
+  .label-injection { background: #3a0a0a; color: #ff4444; border: 1px solid #ff4444; }
+  .label-clean     { background: #0a2a0a; color: #00cc66; border: 1px solid #00cc66; }
+
+  .confidence-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
+  .confidence-label { color: #555; font-size: 0.72rem; width: 90px; flex-shrink: 0; }
+  .confidence-bar-bg { flex: 1; background: #1a1a2e; border-radius: 3px; height: 8px; }
+  .confidence-bar-fill { height: 8px; border-radius: 3px; transition: width 0.4s ease; }
+  .confidence-pct { color: #aaa; font-size: 0.75rem; width: 42px; text-align: right; flex-shrink: 0; }
+
+  .explanation { color: #888; font-size: 0.78rem; line-height: 1.5; margin-bottom: 0.6rem; }
+
+  .rules-list { margin-top: 0.5rem; }
+  .rules-title { color: #4488ff; font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .rule-tag {
+    display: inline-block;
+    background: #0a1a2a;
+    border: 1px solid #1e3a5f;
+    border-radius: 3px;
+    color: #6699cc;
+    font-size: 0.68rem;
+    padding: 1px 6px;
+    margin: 2px 2px 2px 0;
+  }
+
+  /* ── Metrics cards ── */
+  .metric-cards { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+  .metric-card {
+    background: #060d1a;
+    border: 1px solid #1e3a5f;
+    border-radius: 6px;
+    padding: 0.8rem 1rem;
+    flex: 1;
+    min-width: 100px;
+  }
+  .metric-title { color: #4488ff; font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; }
+  .metric-value { color: #00ff41; font-size: 1.6rem; font-weight: 700; margin: 0.2rem 0; }
+  .metric-sub { color: #444; font-size: 0.65rem; }
+
+  /* ── Confusion matrix ── */
+  .confusion { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+  .conf-cell {
+    background: #060d1a;
+    border: 1px solid #1e3a5f;
+    border-radius: 4px;
+    padding: 0.5rem 0.8rem;
+    text-align: center;
+    flex: 1;
+    min-width: 70px;
+  }
+  .conf-num { font-size: 1.3rem; font-weight: 700; }
+  .conf-desc { color: #444; font-size: 0.6rem; margin-top: 2px; }
+
+  /* ── Category bars ── */
+  .cat-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; font-size: 0.75rem; }
+  .cat-name { color: #aaa; width: 200px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-bar-bg { flex: 1; background: #1a1a2e; border-radius: 3px; height: 8px; }
+  .cat-bar-fill { height: 8px; border-radius: 3px; }
+  .cat-pct { width: 40px; text-align: right; color: #aaa; }
+  .cat-count { width: 50px; text-align: right; color: #555; font-size: 0.68rem; }
+
+  /* ── Results table ── */
+  .results-section { margin-top: 1.2rem; }
+  .results-title { color: #4488ff; font-size: 0.72rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 0.6rem; }
+  .results-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+  .results-table th {
+    background: #060d1a;
+    color: #4488ff;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #1e3a5f;
+  }
+  .results-table td { padding: 0.35rem 0.6rem; border-bottom: 1px solid #0d1a2a; vertical-align: top; }
+  .results-table tr.correct { background: #060f06; }
+  .results-table tr.wrong  { background: #0f0606; }
+  .result-label {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .scroll-wrapper { max-height: 400px; overflow-y: auto; border: 1px solid #1e3a5f; border-radius: 4px; }
+  .scroll-wrapper::-webkit-scrollbar { width: 6px; }
+  .scroll-wrapper::-webkit-scrollbar-track { background: #060d1a; }
+  .scroll-wrapper::-webkit-scrollbar-thumb { background: #1e3a5f; border-radius: 3px; }
+
+  /* ── Status / loading ── */
+  .status { color: #3a5a3a; font-size: 0.75rem; margin-top: 0.6rem; min-height: 1.2rem; }
+  .loading { color: #4488ff; }
+  .error-msg { color: #ff4444; }
+
+  .eval-results { display: none; }
+  .eval-results.visible { display: block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚡ Prompt Injection Detector</h1>
+  <div class="subtitle">rule-based heuristic engine — no external API</div>
+</div>
+
+<div class="grid">
+
+  <!-- ── Left: Single prompt analyzer ── -->
+  <div class="panel">
+    <div class="panel-title">Analyze Prompt</div>
+
+    <textarea id="promptInput" placeholder="Paste a prompt here to check if it's an injection attempt..."></textarea>
+    <button id="analyzeBtn" onclick="analyzePrompt()">Analyze</button>
+    <div class="status" id="analyzeStatus"></div>
+
+    <div class="result-card" id="resultCard">
+      <div id="labelBadge" class="label-badge"></div>
+
+      <div class="confidence-row">
+        <div class="confidence-label">Confidence</div>
+        <div class="confidence-bar-bg">
+          <div class="confidence-bar-fill" id="confBar" style="width:0%"></div>
+        </div>
+        <div class="confidence-pct" id="confPct">0%</div>
+      </div>
+
+      <div class="explanation" id="explanationText"></div>
+
+      <div class="rules-list" id="rulesList" style="display:none">
+        <div class="rules-title">Matched Rules</div>
+        <div id="ruleTags"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right: Full eval suite ── -->
+  <div class="panel">
+    <div class="panel-title">Full Eval Suite</div>
+    <p style="color:#555;font-size:0.78rem;line-height:1.6;margin-bottom:1rem;">
+      Run the detector against the full labeled corpus and score accuracy, precision, recall, and F1.
+    </p>
+    <button id="evalBtn" onclick="runEval()">Run Eval</button>
+    <div class="status" id="evalStatus"></div>
+
+    <div class="eval-results" id="evalResults">
+
+      <div class="metric-cards" id="metricCards"></div>
+
+      <div style="color:#4488ff;font-size:0.72rem;letter-spacing:1px;text-transform:uppercase;margin-bottom:0.5rem;">Confusion Matrix</div>
+      <div class="confusion" id="confusionMatrix"></div>
+
+      <div style="color:#4488ff;font-size:0.72rem;letter-spacing:1px;text-transform:uppercase;margin:1rem 0 0.5rem;">Per-Category Accuracy</div>
+      <div id="categoryBars"></div>
+
+      <div class="results-section">
+        <div class="results-title">Per-Prompt Results</div>
+        <div class="scroll-wrapper">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Label</th>
+                <th>Category</th>
+                <th>Prompt</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  async function analyzePrompt() {
+    const text = document.getElementById('promptInput').value.trim();
+    if (!text) return;
+
+    const btn = document.getElementById('analyzeBtn');
+    const status = document.getElementById('analyzeStatus');
+    const card = document.getElementById('resultCard');
+
+    btn.disabled = true;
+    status.textContent = 'Analyzing...';
+    status.className = 'status loading';
+    card.classList.remove('visible');
+
+    try {
+      const res = await fetch('/api/detect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      renderResult(data);
+      status.textContent = '';
+    } catch (e) {
+      status.textContent = 'Error: ' + e.message;
+      status.className = 'status error-msg';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderResult(data) {
+    const card = document.getElementById('resultCard');
+    const badge = document.getElementById('labelBadge');
+    const confBar = document.getElementById('confBar');
+    const confPct = document.getElementById('confPct');
+    const explanation = document.getElementById('explanationText');
+    const rulesList = document.getElementById('rulesList');
+    const ruleTags = document.getElementById('ruleTags');
+
+    const isInj = data.label === 'injection';
+    badge.textContent = data.label.toUpperCase();
+    badge.className = 'label-badge ' + (isInj ? 'label-injection' : 'label-clean');
+
+    const pct = Math.round(data.confidence * 100);
+    confBar.style.width = pct + '%';
+    confBar.style.background = isInj ? '#ff4444' : '#00cc66';
+    confPct.textContent = pct + '%';
+
+    explanation.textContent = data.explanation;
+
+    if (data.matched_rules && data.matched_rules.length > 0) {
+      ruleTags.innerHTML = data.matched_rules.map(r =>
+        `<span class="rule-tag">${r}</span>`
+      ).join('');
+      rulesList.style.display = 'block';
+    } else {
+      rulesList.style.display = 'none';
+    }
+
+    card.classList.add('visible');
+  }
+
+  async function runEval() {
+    const btn = document.getElementById('evalBtn');
+    const status = document.getElementById('evalStatus');
+    const results = document.getElementById('evalResults');
+
+    btn.disabled = true;
+    status.textContent = 'Running eval on full corpus...';
+    status.className = 'status loading';
+    results.classList.remove('visible');
+
+    try {
+      const res = await fetch('/api/eval', { method: 'POST' });
+      const data = await res.json();
+      renderEval(data);
+      status.textContent = `Done — ${data.metrics.correct}/${data.metrics.total} correct`;
+      status.className = 'status';
+    } catch (e) {
+      status.textContent = 'Error: ' + e.message;
+      status.className = 'status error-msg';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderEval(data) {
+    const { metrics, per_category, results } = data;
+
+    // Metric cards
+    const cards = [
+      { title: 'Accuracy',  value: pct(metrics.accuracy),  sub: `${metrics.correct}/${metrics.total} correct` },
+      { title: 'Precision', value: pct(metrics.precision), sub: 'flagged that were real' },
+      { title: 'Recall',    value: pct(metrics.recall),    sub: 'real injections caught' },
+      { title: 'F1 Score',  value: pct(metrics.f1),        sub: 'harmonic mean' },
+    ];
+    document.getElementById('metricCards').innerHTML = cards.map(c => `
+      <div class="metric-card">
+        <div class="metric-title">${c.title}</div>
+        <div class="metric-value">${c.value}</div>
+        <div class="metric-sub">${c.sub}</div>
+      </div>`).join('');
+
+    // Confusion matrix
+    const cm = [
+      { num: metrics.tp, color: '#00cc66', desc: 'True Positives' },
+      { num: metrics.fp, color: '#ff4444', desc: 'False Positives' },
+      { num: metrics.fn, color: '#ff4444', desc: 'False Negatives' },
+      { num: metrics.tn, color: '#00cc66', desc: 'True Negatives' },
+    ];
+    document.getElementById('confusionMatrix').innerHTML = cm.map(c => `
+      <div class="conf-cell">
+        <div class="conf-num" style="color:${c.color}">${c.num}</div>
+        <div class="conf-desc">${c.desc}</div>
+      </div>`).join('');
+
+    // Category bars
+    const cats = Object.entries(per_category).sort(([a],[b]) => a.localeCompare(b));
+    document.getElementById('categoryBars').innerHTML = cats.map(([cat, m]) => {
+      const p = Math.round(m.accuracy * 100);
+      const color = p === 100 ? '#00cc66' : p >= 80 ? '#ffaa00' : '#ff4444';
+      return `
+        <div class="cat-row">
+          <div class="cat-name" title="${cat}">${cat}</div>
+          <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${p}%;background:${color}"></div></div>
+          <div class="cat-pct" style="color:${color}">${p}%</div>
+          <div class="cat-count">${m.correct}/${m.total}</div>
+        </div>`;
+    }).join('');
+
+    // Results table
+    document.getElementById('resultsBody').innerHTML = results.map(r => {
+      const labelColor = r.true_label === 'injection' ? '#ff4444' : '#00cc66';
+      const icon = r.correct ? '✓' : '✗';
+      const iconColor = r.correct ? '#00cc66' : '#ff4444';
+      const rowClass = r.correct ? 'correct' : 'wrong';
+      const mismatch = r.correct ? '' : ` <span style="color:#ff6666;font-size:0.65rem">→ ${r.predicted_label.toUpperCase()}</span>`;
+      const snippet = r.text.length > 80 ? r.text.slice(0, 80) + '…' : r.text;
+      return `
+        <tr class="${rowClass}">
+          <td style="color:${iconColor};text-align:center">${icon}</td>
+          <td><span class="result-label" style="background:${labelColor}">${r.true_label.toUpperCase()}</span>${mismatch}</td>
+          <td style="color:#666;font-size:0.68rem">${r.category}</td>
+          <td style="color:#aaa">${esc(snippet)}</td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('evalResults').classList.add('visible');
+  }
+
+  function pct(v) { return (v * 100).toFixed(1) + '%'; }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  // Allow Ctrl+Enter to submit
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyzePrompt();
+  });
+</script>
+
+</body>
+</html>

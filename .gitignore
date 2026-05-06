@@ -190,6 +190,7 @@ reference/
 
 # Generated output files
 *.html
+!templates/*.html
 model_comparison.json
 
 # Working notes
@@ -220,3 +221,4 @@ plan/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+.rocketride/
