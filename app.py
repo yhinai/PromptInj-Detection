@@ -19,6 +19,11 @@ from eval import compute_metrics, compute_per_category, run_eval_local
 app = Flask(__name__)
 
 PROMPTS_FILE = os.path.join(os.path.dirname(__file__), "prompts.json")
+MAX_DETECT_TEXT_CHARS = 20_000
+
+
+def _json_error(message: str, status: int):
+    return jsonify({"error": message}), status
 
 
 def _load_prompts() -> list[dict]:
@@ -33,10 +38,20 @@ def index():
 
 @app.route("/api/detect", methods=["POST"])
 def api_detect():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_error("request body must be a JSON object", 400)
+
     text = data.get("text", "")
+    if not isinstance(text, str):
+        return _json_error("text field must be a string", 400)
+
+    text = text.strip()
     if not text:
-        return jsonify({"error": "text field required"}), 400
+        return _json_error("text field required", 400)
+    if len(text) > MAX_DETECT_TEXT_CHARS:
+        return _json_error(f"text field must be <= {MAX_DETECT_TEXT_CHARS} characters", 413)
+
     return jsonify(detect(text))
 
 
