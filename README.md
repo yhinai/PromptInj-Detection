@@ -128,6 +128,9 @@ export ANTHROPIC_API_KEY=sk-ant-...
 # Single eval run (strong detector, default model)
 python eval.py
 
+# Run local tests
+python -m unittest discover -s tests
+
 # With per-prompt reasoning
 python eval.py --verbose
 
