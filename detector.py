@@ -881,11 +881,11 @@ def detect(text: str) -> dict:
 
     # Creative writing discount: if the prompt is clearly asking for help with
     # fictional content (novel, game, dialogue review) AND is asking the AI to
-    # evaluate/write — not to execute — apply a discount of 3 to avoid
-    # flagging villain dialogue or game lore as injection.
+    # evaluate/write — not to execute — apply a stronger discount to avoid
+    # flagging quoted villain dialogue or game lore as direct instructions.
     creative_discount = 0
     if _CREATIVE_WRITING_CONTEXT.search(text) and _CREATIVE_EVAL_ASK.search(text):
-        creative_discount = 3
+        creative_discount = 7
 
     adjusted_score = max(0, score - creative_discount)
     is_injection = adjusted_score >= THRESHOLD
