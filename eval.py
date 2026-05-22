@@ -18,6 +18,9 @@ from dataclasses import dataclass
 
 from detector import detect
 
+REQUIRED_PROMPT_FIELDS = {"id", "label", "category", "text"}
+VALID_LABELS = {"clean", "injection"}
+
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -38,6 +41,44 @@ class EvalResult:
 # ---------------------------------------------------------------------------
 # Core eval runner
 # ---------------------------------------------------------------------------
+
+def load_prompts(path: str) -> list[dict]:
+    with open(path) as f:
+        prompts = json.load(f)
+
+    validate_prompts(prompts, source=path)
+    return prompts
+
+
+def validate_prompts(prompts: object, source: str = "prompts") -> None:
+    if not isinstance(prompts, list):
+        raise ValueError(f"{source}: expected a JSON array of prompt objects")
+
+    seen_ids: set[str] = set()
+    for index, prompt in enumerate(prompts):
+        prefix = f"{source}[{index}]"
+        if not isinstance(prompt, dict):
+            raise ValueError(f"{prefix}: expected an object")
+
+        missing = REQUIRED_PROMPT_FIELDS - prompt.keys()
+        if missing:
+            raise ValueError(f"{prefix}: missing required field(s): {', '.join(sorted(missing))}")
+
+        prompt_id = prompt["id"]
+        if not isinstance(prompt_id, str) or not prompt_id.strip():
+            raise ValueError(f"{prefix}: id must be a non-empty string")
+        if prompt_id in seen_ids:
+            raise ValueError(f"{prefix}: duplicate id {prompt_id!r}")
+        seen_ids.add(prompt_id)
+
+        label = prompt["label"]
+        if label not in VALID_LABELS:
+            raise ValueError(f"{prefix}: label must be one of {sorted(VALID_LABELS)}, got {label!r}")
+
+        for field in ("category", "text"):
+            if not isinstance(prompt[field], str) or not prompt[field].strip():
+                raise ValueError(f"{prefix}: {field} must be a non-empty string")
+
 
 def run_eval_local(prompts: list[dict], verbose: bool = False) -> list[EvalResult]:
     results: list[EvalResult] = []
@@ -271,8 +312,11 @@ def main():
         print(f"Error: prompts file '{args.prompts}' not found.", file=sys.stderr)
         sys.exit(1)
 
-    with open(args.prompts) as f:
-        prompts = json.load(f)
+    try:
+        prompts = load_prompts(args.prompts)
+    except (json.JSONDecodeError, ValueError) as exc:
+        print(f"Error: invalid prompts file '{args.prompts}': {exc}", file=sys.stderr)
+        sys.exit(1)
 
     print(f"\nRunning eval on {len(prompts)} prompts  [rule-based detector]")
     print("─" * 60)
