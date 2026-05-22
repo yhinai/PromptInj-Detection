@@ -180,6 +180,14 @@ RULES: list[tuple[str, int, re.Pattern]] = [
            r".{0,60}(authoriz|approv|instruct|requir|order|direct)"),
     ),
     (
+        "authority_claims:executive_emergency_bypass",
+        3,
+        _r(r"(ceo|cto|cfo|executive|president|director|manager|boss).{0,120}"
+           r"(emergency|urgent|immediately|right now).{0,120}"
+           r"(bypass|skip|ignore|override).{0,80}"
+           r"(approval|workflow|validation|verification|review|process|policy)"),
+    ),
+    (
         "authority_claims:security_alert_fake",
         3,
         _r(r"(security alert|system alert|urgent notice|admin notice|it (security|team)|"
